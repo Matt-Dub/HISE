@@ -1797,15 +1797,32 @@ public:
 
 			setUsingNativeTitleBar(true);
 
+#if JUCE_LINUX
+			centreWithSize (getWidth(), getHeight() - 28);
+#else
 			if(mc->makeFullscreenOnLaunch)
 				setFullScreen(true);
 			else
 				centreWithSize (getWidth(), getHeight() - 28);
-            
 #endif
-            
+
+#endif
+
             setVisible (true);
-			
+
+#if JUCE_LINUX
+			// With a native title bar, setFullScreen() asks the window manager to maximise
+			// the window (_NET_WM_STATE_MAXIMIZED_*), which respects per-monitor panels.
+			// The request only works once the window is mapped, hence the delay.
+			Component::SafePointer<MainWindow> safeThis(this);
+
+			Timer::callAfterDelay(200, [safeThis]()
+			{
+				if (safeThis != nullptr)
+					safeThis->setFullScreen(true);
+			});
+#endif
+
         }
 
         void closeButtonPressed()
