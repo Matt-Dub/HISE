@@ -12,7 +12,10 @@ HISE (Hart Instruments Sampling Engine) is a cross-platform C++17 audio framewor
 
 HISE uses **Projucer** (JUCE's project tool) to generate IDE projects from `.jucer` files. There is no CMake build at the project level.
 
-**IMPORTANT: Never attempt to build HISE yourself. The maintainer (Christoph) always builds.**
+**IMPORTANT: Never attempt to build HISE yourself on macOS or Windows. The maintainer (Christoph) always builds.**
+
+**Exception - Linux:** on Linux, building HISE is allowed. Use the Projucer-generated makefile:
+`cd projects/standalone/Builds/LinuxMakefile && make CONFIG=<Debug|Release|DebugWithFaust|ReleaseWithFaust> -j16`
 
 **Git:** this checkout is a personal fork of HISE (`origin` = `Matt-Dub/HISE`), not Christoph's repository. Git operations on the fork are allowed: commit, merge, pull and push on the personal dev branch `custom-develop` and on any branch of `origin`. What stays off limits is anything targeting `upstream` (`christophhart/HISE`) -- never push there, and never rewrite published history. Christoph handles all commits on the upstream repository.
 
@@ -25,7 +28,7 @@ HISE uses **Projucer** (JUCE's project tool) to generate IDE projects from `.juc
 | CI | CI builds + unit tests | `HI_RUN_UNIT_TESTS=1`, `HISE_CI=1` |
 | Minimal Build | Debug without optional modules | No Faust/Loris/rLottie/RTNeural |
 
-Builds are done manually by the maintainer using Projucer-generated IDE projects (Visual Studio / Xcode). Unit tests are run by the maintainer in the debugger after each feature iteration. Never attempt to build or run tests yourself.
+Builds are done manually by the maintainer using Projucer-generated IDE projects (Visual Studio / Xcode). Unit tests are run by the maintainer in the debugger after each feature iteration. Never attempt to build or run tests yourself, except building on Linux (see above).
 
 ## Build Configurations (Backend vs Frontend vs DLL)
 
