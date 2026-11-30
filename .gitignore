@@ -148,3 +148,8 @@ opencode.json
 JUCE-bak/
 JUCE_customized/
 extras/HISE.desktop
+graphify-out/
+hi_backend/graphify-out/
+hi_dsp_library/graphify-out/
+hi_scripting/graphify-out/
+hi_snex/graphify-out/
