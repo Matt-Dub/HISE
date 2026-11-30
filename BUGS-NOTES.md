@@ -1,21 +1,21 @@
 # BUGS-NOTES
 
-Fork-side defects found while working on **Dread Drumz**, kept here because they live in HISE
-rather than in the plugin project. The plugin-side tracker is `~/GitHub/Dread-Drumz/BUGS-TO-FIX.md`;
-entries there that turn out to be engine bugs get cross-referenced from this file.
+Defauts cote fork trouves en travaillant sur **Dread Drumz**, gardes ici parce qu'ils vivent dans HISE
+et non dans le projet de plugin. Le suivi cote plugin est `~/GitHub/Dread-Drumz/BUGS-TO-FIX.md` ;
+les entrees de ce fichier qui s'averent etre des bugs moteur sont referencees depuis celui-ci.
 
-Status vocabulary: **open** (reproducible), **latent** (the faulty code is still there but the
-trigger is gone), **fixed** (patched here, with the commit).
+Vocabulaire de statut : **open** (reproductible), **latent** (le code fautif est toujours la mais le
+declencheur a disparu), **fixed** (corrige ici, avec le commit).
 
 ---
 
-## NOTE 1 -- `mcl::TextEditor::Error::rebuild()` segfaults on an error underline -- *fixed, not yet rebuilt*
+## NOTE 1 -- `mcl::TextEditor::Error::rebuild()` segfault sur un soulignement d'erreur -- *fixed, pas encore rebuild*
 
-Cross-reference: BUG 68 in the Dread Drumz tracker.
+Reference croisee : BUG 68 dans le suivi Dread Drumz.
 
-**Symptom.** HISE dies with `EXC_BAD_ACCESS` / `KERN_INVALID_ADDRESS at 0x10` on the JUCE Message
-Thread while *drawing* a compile-error underline -- not while compiling. Because the process dies
-before the REST reply is flushed, a `POST /api/recompile` just returns an empty body.
+**Symptome.** HISE meurt avec `EXC_BAD_ACCESS` / `KERN_INVALID_ADDRESS at 0x10` sur le JUCE Message
+Thread pendant qu'il *dessine* un soulignement d'erreur de compilation -- pas pendant la compilation. Comme le processus meurt
+avant que la reponse REST soit envoyee, un `POST /api/recompile` renvoie simplement un corps vide.
 
 ```
 mcl::TextDocument::getUnderlines(mcl::Selection const&, mcl::TextDocument::Metric) const
@@ -25,197 +25,197 @@ mcl::TextEditor::updateAfterTextChange(juce::Range<int>)::$_0
 juce::MessageQueue::runLoopSourceCallback
 ```
 
-**One null dereference on that path.** `hi_tools/mcl_editor/code_editor/TextDocument.cpp:1223` --
-`lines.lines[l]->getUnderlines({ left, right }, !s.isSingular())`. The index `l` is validated with
-`isPositiveAndBelow(l, getNumRows())`, but the subscript happens on `lines.lines`, a *different*
-array: `getNumRows()` returns `doc.getNumLines()` (`TextDocument.cpp:31`, the `CodeDocument`),
-while `lines.lines` is the `GlyphArrangementArray` glyph cache (`GlyphArrangementArray.h:116`),
-resynced separately. In the window between the two, the index passes the guard and leaves the
+**Un dereferencement nul sur ce chemin.** `hi_tools/mcl_editor/code_editor/TextDocument.cpp:1223` --
+`lines.lines[l]->getUnderlines({ left, right }, !s.isSingular())`. L'index `l` est valide avec
+`isPositiveAndBelow(l, getNumRows())`, mais l'indexation se fait sur `lines.lines`, un tableau *different* :
+`getNumRows()` renvoie `doc.getNumLines()` (`TextDocument.cpp:31`, le `CodeDocument`),
+alors que `lines.lines` est le cache de glyphes `GlyphArrangementArray` (`GlyphArrangementArray.h:116`),
+resynchronise separement. Dans l'intervalle entre les deux, l'index passe la garde et sort du
 cache.
 
-It is *not* an out-of-bounds read. `ReferenceCountedArray::operator[]`
+Ce n'est *pas* une lecture hors limites. `ReferenceCountedArray::operator[]`
 (`JUCE/modules/juce_core/containers/juce_ReferenceCountedArray.h:181` -> `:205` ->
-`juce_ArrayBase.h:155`) is bounds-checked and returns a default `ObjectClassPtr`, i.e. **nullptr**;
-the `->getUnderlines(...)` then calls through it. That matches the crash report exactly:
-`KERN_INVALID_ADDRESS at 0x10` is an offset from a null `this`, not a wild out-of-bounds address.
-`GlyphArrangementArray::operator[]` (`GlyphArrangementArray.cpp:273`) guards this very case;
-`lines.lines[l]` is the one access in the file that bypasses it.
+`juce_ArrayBase.h:155`) verifie les bornes et renvoie un `ObjectClassPtr` par defaut, c'est-a-dire **nullptr** ;
+le `->getUnderlines(...)` appelle ensuite a travers lui. Ca correspond exactement au rapport de crash :
+`KERN_INVALID_ADDRESS at 0x10` est un offset depuis un `this` nul, pas une adresse hors limites aleatoire.
+`GlyphArrangementArray::operator[]` (`GlyphArrangementArray.cpp:273`) protege justement ce cas ;
+`lines.lines[l]` est le seul acces du fichier qui le contourne.
 
-**Corrected: the two `Error::rebuild` sites are harmless.**
-`hi_tools/mcl_editor/code_editor/TextEditor.cpp:1099` and `:1104` -- `errorLines[0].getLength()`
-and `document.getSelectionRegion(errorWord).getRectangle(0)` -- were listed here as unguarded.
-Both are bounds-checked inside JUCE: `Array::operator[]` (`juce_Array.h:237`) and
-`RectangleList::getRectangle` (`juce_RectangleList.h:92`) route through `getValueWithDefault` and
-return a default-constructed `Line<float>` / `Rectangle<float>`. An empty `errorLines` yields an
-empty `area` and an invisible marker -- cosmetic, never a segfault. No fix needed.
+**Correction : les deux sites de `Error::rebuild` sont inoffensifs.**
+`hi_tools/mcl_editor/code_editor/TextEditor.cpp:1099` et `:1104` -- `errorLines[0].getLength()`
+et `document.getSelectionRegion(errorWord).getRectangle(0)` -- etaient listes ici comme non proteges.
+Les deux sont verifies en bornes dans JUCE : `Array::operator[]` (`juce_Array.h:237`) et
+`RectangleList::getRectangle` (`juce_RectangleList.h:92`) passent par `getValueWithDefault` et
+renvoient un `Line<float>` / `Rectangle<float>` construit par defaut. Un `errorLines` vide donne une
+`area` vide et un marqueur invisible -- cosmetique, jamais un segfault. Pas de correctif necessaire.
 
-Working hypothesis: an `Error` left over from a previous compile keeps line/column positions into
-a document the recompile has since replaced, and `updateAfterTextChange` rebuilds it against the
-new one.
+Hypothese de travail : une `Error` restee d'une compilation precedente garde des positions ligne/colonne dans
+un document que la recompilation a depuis remplace, et `updateAfterTextChange` la reconstruit contre le
+nouveau.
 
-**Not the realtime-safety analyser.** The obvious suspect was
-`hi_scripting/scripting/engine/JavascriptEngineParser.cpp:3341`, which raises
-`"Unsafe API call in audio-thread callback: ..."`. It is gated on `strictness > SL::Unsafe` and only
-*throws* at `SL::Strict` (`:3327`). `JavascriptProcessor::getStrictnessLevel()`
-(`hi_scripting/scripting/ScriptProcessor.cpp:919`) reads
-`HiseSettings::Scripting::CallScopeWarnings`, and on the macOS dev machine
-`~/Library/Application Support/HISE/ScriptSettings.xml` carries
-`<CallScopeWarnings value="Unset"/>` -> `SL::Unset`, which is `0` in
+**Ce n'est pas l'analyseur de surete temps reel.** Le suspect evident etait
+`hi_scripting/scripting/engine/JavascriptEngineParser.cpp:3341`, qui leve
+`"Unsafe API call in audio-thread callback: ..."`. Il est conditionne a `strictness > SL::Unsafe` et ne
+*lance* une exception qu'a `SL::Strict` (`:3327`). `JavascriptProcessor::getStrictnessLevel()`
+(`hi_scripting/scripting/ScriptProcessor.cpp:919`) lit
+`HiseSettings::Scripting::CallScopeWarnings`, et sur la machine de dev macOS
+`~/Library/Application Support/HISE/ScriptSettings.xml` contient
+`<CallScopeWarnings value="Unset"/>` -> `SL::Unset`, qui vaut `0` dans
 `enum class StrictnessLevel { Unset, Unsafe, Warn, Strict }`
-(`hi_scripting/scripting/api/ScriptingBaseObjects.h:277`). `0 > 1` is false, so the block never
-runs there. On a machine set to `Strict` it does, and that is the configuration in which
-`hise-cli script compile` rejects scripts calling `getSliderValueAt` from `onNoteOn`.
+(`hi_scripting/scripting/api/ScriptingBaseObjects.h:277`). `0 > 1` est faux, donc le bloc ne
+s'execute jamais la-bas. Sur une machine reglee sur `Strict`, il s'execute, et c'est dans cette configuration que
+`hise-cli script compile` rejette les scripts qui appellent `getSliderValueAt` depuis `onNoteOn`.
 
-**History.** Reproduced 4 times on 2026-09-04 against the build of `cfd2705fe`, at roughly one
-module in ten during a sweep of recompiles, landing on a *different* module each time
-(`midiHumanizer`, `midiPlayCh4`, `midiPlayCh18`, once between `midiPlayCh11` and `midiPlayCh12`) --
-each of which recompiled cleanly in another session. So it was never tied to a particular script.
+**Historique.** Reproduit 4 fois le 2026-09-04 sur le build de `cfd2705fe`, a peu pres un
+module sur dix pendant une serie de recompilations, en tombant a chaque fois sur un module *different*
+(`midiHumanizer`, `midiPlayCh4`, `midiPlayCh18`, une fois entre `midiPlayCh11` et `midiPlayCh12`) --
+chacun d'eux recompilant proprement dans une autre session. Ce n'etait donc jamais lie a un script particulier.
 
-**Now latent, on `07b0614ee`.** `git diff cfd2705fe..HEAD -- hi_tools/mcl_editor/` is empty: both
-dereferences above are byte-identical. What went away is the trigger, most plausibly `49cd3d2db`
-(*report the actual required callback level in `validateEventObject`*), which removes a spurious
-compile error -- no error, no marker, no rebuild, no crash.
+**Maintenant latent, sur `07b0614ee`.** `git diff cfd2705fe..HEAD -- hi_tools/mcl_editor/` est vide : les deux
+dereferencements ci-dessus sont identiques a l'octet pres. Ce qui a disparu, c'est le declencheur, tres probablement `49cd3d2db`
+(*report the actual required callback level in `validateEventObject`*), qui supprime une erreur de
+compilation parasite -- pas d'erreur, pas de marqueur, pas de rebuild, pas de crash.
 
-Verified on the 09:48 build of `07b0614ee`: 3 full sweeps of the 25 Dread Drumz script processors,
-**75 recompiles, 0 crashes**, no diagnostic reports written. Then the crash path was exercised
-head-on -- a real syntax error injected into `scriptFlamCatcher.onNoteOn` through
-`POST /api/set_script`. The compiler now *returns* the error
-(`Found ';' when expecting an expression` at `scriptFlamCatcher.js:3:37`) instead of taking the
-process down; 3 further recompiles with the error marker live, then 5 other modules recompiled on
-top, all survived.
+Verifie sur le build de 09:48 de `07b0614ee` : 3 passes completes sur les 25 script processors de Dread Drumz,
+**75 recompilations, 0 crash**, aucun rapport de diagnostic ecrit. Puis le chemin du crash a ete teste
+de front -- une vraie erreur de syntaxe injectee dans `scriptFlamCatcher.onNoteOn` via
+`POST /api/set_script`. Le compilateur *renvoie* maintenant l'erreur
+(`Found ';' when expecting an expression` a `scriptFlamCatcher.js:3:37`) au lieu de faire tomber le
+processus ; 3 recompilations de plus avec le marqueur d'erreur actif, puis 5 autres modules recompiles par
+dessus, tout a survecu.
 
-**Fixed on 2026-09-11**, `TextDocument.cpp:1215`:
+**Corrige le 2026-09-11**, `TextDocument.cpp:1215` :
 
 ```cpp
 if (isPositiveAndBelow(l, lines.size()) && !foldManager.isFolded(l))
 ```
 
-`GlyphArrangementArray::size()` (`GlyphArrangementArray.cpp:17`) returns `lines.size()`, so the
-guard and the subscript finally address the same array. A stale index now skips its row instead of
-calling through a null `Entry::Ptr`: the error marker loses a line of underline for one paint and
-comes back on the next `rebuild()`, once the cache is resynced.
+`GlyphArrangementArray::size()` (`GlyphArrangementArray.cpp:17`) renvoie `lines.size()`, donc la
+garde et l'indexation visent enfin le meme tableau. Un index perime saute maintenant sa ligne au lieu
+d'appeler a travers un `Entry::Ptr` nul : le marqueur d'erreur perd une ligne de soulignement pendant un paint et
+revient au `rebuild()` suivant, une fois le cache resynchronise.
 
-That also answers the third item below -- with the guard in place the rebuild is harmless, so a
-stale marker does not need to be invalidated on reload.
+Ca repond aussi au troisieme point ci-dessous -- avec la garde en place, le rebuild est inoffensif, donc un
+marqueur perime n'a pas besoin d'etre invalide au rechargement.
 
-- [x] Bound the subscript on `lines.lines` in `getUnderlines`, rather than trusting `getNumRows()`.
-- [x] Guard `errorLines` / `getSelectionRegion` against an empty array in `Error::rebuild` --
-      dropped: JUCE already bounds-checks both, see above.
-- [x] Decide whether a stale error marker should simply be invalidated when the document is
-      reloaded, instead of rebuilt -- no, the bounded guard covers it.
+- [x] Borner l'indexation sur `lines.lines` dans `getUnderlines`, plutot que de faire confiance a `getNumRows()`.
+- [x] Proteger `errorLines` / `getSelectionRegion` contre un tableau vide dans `Error::rebuild` --
+      abandonne : JUCE verifie deja les bornes des deux, voir plus haut.
+- [x] Decider si un marqueur d'erreur perime devrait simplement etre invalide quand le document est
+      recharge, au lieu d'etre reconstruit -- non, la garde bornee le couvre.
 
-**Not yet rebuilt or re-verified at runtime.** The trigger has been absent since `07b0614ee`, so
-the crash cannot be reproduced to confirm the fix against it; what the guard removes is the null
-call itself. Needs a HISE rebuild before the next dev session relies on it.
+**Pas encore rebuild ni reverifie a l'execution.** Le declencheur est absent depuis `07b0614ee`, donc
+le crash ne peut pas etre reproduit pour confirmer le correctif ; ce que la garde supprime, c'est l'appel
+nul lui-meme. Necessite un rebuild de HISE avant que la prochaine session de dev compte dessus.
 
 ---
 
-## NOTE 2 -- `AutoStartRestServer` never matches its stored value -- *open*
+## NOTE 2 -- `AutoStartRestServer` ne correspond jamais a sa valeur stockee -- *open*
 
-`hi_backend/backend/BackendRootWindow.cpp:1003` starts the REST server when the setting compares
-equal to the string `"Yes"`:
+`hi_backend/backend/BackendRootWindow.cpp:1003` demarre le serveur REST quand le reglage est
+egal a la chaine `"Yes"` :
 
 ```cpp
 else if (bp->getSettingsObject().getSetting(HiseSettings::Scripting::AutoStartRestServer).toString() == "Yes")
 ```
 
-but `~/Library/Application Support/HISE/ScriptSettings.xml` stores it as
-`<AutoStartRestServer value="1"/>`. Observed on macOS: with that setting present, launching through
-`open -a` binds nothing on port 1900, and every MCP runtime tool reports "cannot connect" against a
-HISE that looks perfectly healthy on screen.
+mais `~/Library/Application Support/HISE/ScriptSettings.xml` le stocke sous la forme
+`<AutoStartRestServer value="1"/>`. Observe sous macOS : avec ce reglage present, un lancement via
+`open -a` n'ecoute rien sur le port 1900, et tous les outils runtime MCP signalent "cannot connect" face a un
+HISE qui a l'air parfaitement sain a l'ecran.
 
-Workaround -- launch the inner binary with the command-line flag, which takes the other branch
-(`BackendProcessor::isUsingCommandLineServerMode()`):
+Contournement -- lancer le binaire interne avec le flag de ligne de commande, qui prend l'autre branche
+(`BackendProcessor::isUsingCommandLineServerMode()`) :
 
 ```bash
 nohup ".../HISE.app/Contents/MacOS/HISE" start_server -port:1900 >/tmp/hise.log 2>&1 &
 ```
 
-**To do**
-- [ ] Normalise the boolean the way the other `"Yes"`/`"No"` flags are handled, or compare against
-      both spellings.
+**A faire**
+- [ ] Normaliser le booleen comme le sont les autres flags `"Yes"`/`"No"`, ou comparer avec
+      les deux ecritures.
 
 ---
 
-## NOTE 3 -- `GET /api/status` reports a stale `commitHash` -- *open*
+## NOTE 3 -- `GET /api/status` renvoie un `commitHash` perime -- *open*
 
-On the 2026-09-03 19:20 build, whose tree was at `cfd2705fe`, `/api/status` reported
-`"commitHash": "e93c0c8dc96e52eba51ea5ef93bdbc483c922073"` -- dated 2026-08-10, ten commits behind.
-The hash comes from a generated header that is not regenerated on every build, so it cannot be used
-to tell which commit a running HISE was built from. Compare the binary's mtime against
-`git log --date=iso` instead.
+Sur le build du 2026-09-03 19:20, dont l'arbre etait a `cfd2705fe`, `/api/status` renvoyait
+`"commitHash": "e93c0c8dc96e52eba51ea5ef93bdbc483c922073"` -- date du 2026-08-10, dix commits en retard.
+Le hash vient d'un header genere qui n'est pas regenere a chaque build, donc il ne peut pas servir
+a savoir a partir de quel commit un HISE en cours d'execution a ete builde. Comparer plutot le mtime du binaire avec
+`git log --date=iso`.
 
-**To do**
-- [ ] Regenerate the hash as a build step, or drop the field rather than report it wrong.
+**A faire**
+- [ ] Regenerer le hash comme etape de build, ou supprimer le champ plutot que de le renvoyer faux.
 
 ---
 
-## NOTE 4 -- a soft bypassed synth freezes every meter attached to it -- *patched, unverified*
+## NOTE 4 -- un synth en soft bypass fige tous les meters qui lui sont attaches -- *patched, non verifie*
 
-Found on the Dread Drumz mixer: a channel whose BP button is switched off leaves its VU meter lit
-at the level of the last block it played, instead of falling to silence. It stays there for as long
-as the channel is bypassed.
+Trouve sur le mixer de Dread Drumz : une voie dont le bouton BP est desactive laisse son VU-metre allume
+au niveau du dernier bloc qu'elle a joue, au lieu de retomber au silence. Il reste ainsi tant que
+la voie est bypassee.
 
-**Cause.** The peaks a `MatrixPeakMeter` reads live in `RoutableProcessor::MatrixData`, and the only
-thing that writes them is `MatrixData::handleDisplayValues` (`hi_core/hi_dsp/Routing.cpp:459`),
-called from the render callback -- `ModulatorSynthChain.cpp:415`, `ModulatorSynth.cpp:681`. A soft
-bypassed chain returns before that:
+**Cause.** Les cretes que lit un `MatrixPeakMeter` vivent dans `RoutableProcessor::MatrixData`, et la seule
+chose qui les ecrit est `MatrixData::handleDisplayValues` (`hi_core/hi_dsp/Routing.cpp:459`),
+appelee depuis le callback de rendu -- `ModulatorSynthChain.cpp:415`, `ModulatorSynth.cpp:681`. Une chaine en soft
+bypass retourne avant :
 
 ```cpp
 // ModulatorSynthChain::renderNextBlockWithModulators, ModulatorSynthChain.cpp:257
 if (isSoftBypassed()) return;
 ```
 
-So the array keeps its last value. The decay does not save it either: `UpDecayTime` /
-`DownDecayTime` are applied inside `MatrixData::setGainValues` (`Routing.cpp:516`), which is reached
-only through that same `handleDisplayValues`. No render, no decay. On the meter side
-`MatrixPeakMeter::InternalComp::timerCallback` keeps ticking and keeps reading the same frozen
-number, so nothing is wrong there.
+Le tableau garde donc sa derniere valeur. La decroissance ne le sauve pas non plus : `UpDecayTime` /
+`DownDecayTime` sont appliques dans `MatrixData::setGainValues` (`Routing.cpp:516`), qui n'est atteint
+que par ce meme `handleDisplayValues`. Pas de rendu, pas de decroissance. Cote meter,
+`MatrixPeakMeter::InternalComp::timerCallback` continue de tourner et de lire le meme nombre fige,
+donc rien n'est faux de ce cote-la.
 
-**Fix.** `MatrixData::clearDisplayValues()` zeroes both `sourceGainValues` and `targetGainValues`,
-and `ModulatorSynth::softBypassStateChanged` calls it when the synth goes into bypass. That callback
-already runs on the sample loading thread with the voices killed, which is the same place the
-bypass state itself is stored. Unbypassing needs nothing: the render callback starts writing again.
+**Correctif.** `MatrixData::clearDisplayValues()` remet a zero `sourceGainValues` et `targetGainValues`,
+et `ModulatorSynth::softBypassStateChanged` l'appelle quand le synth passe en bypass. Ce callback
+tourne deja sur le sample loading thread avec les voix coupees, c'est-a-dire au meme endroit ou
+l'etat de bypass lui-meme est stocke. Le debypass n'a besoin de rien : le callback de rendu recommence a ecrire.
 
-The meter drops to silence at once rather than decaying -- there is no audio left to decay from.
-`ShowMaxPeak` clears on its own, its counter is driven by the meter's own timer.
+Le meter tombe au silence d'un coup au lieu de decroitre -- il ne reste plus d'audio a partir duquel decroitre.
+`ShowMaxPeak` se vide tout seul, son compteur est pilote par le propre timer du meter.
 
-Two things the first cut got wrong, both fixed on 2026-09-05:
+Deux choses que la premiere version faisait mal, toutes deux corrigees le 2026-09-05 :
 
-- `clearDisplayValues` took a `ScopedTryReadLock` and returned silently when it failed, copying
-  `setGainValues`. That is right for `setGainValues`, which runs every block and gets another
-  chance on the next one; it is wrong here, because this is the *last* write the matrix ever gets
-  before the processor stops rendering. A dropped try lock froze the meter for good. It now takes
-  the blocking `ScopedReadLock` -- the same lock `setGainValues` writes under, the write lock only
-  guarding a channel count change -- which is allowed because this is never the audio thread.
-- Only the bypassed synth's own matrix was cleared. `ModulatorSynthChain` skips a bypassed child
-  *before* `renderNextBlockWithModulators` (`ModulatorSynthChain.cpp:364`), so everything below the
-  bypass stops rendering without ever getting a `softBypassStateChanged` of its own, and every
-  `RoutableProcessor` down there freezes identically. `clearDisplayValuesRecursive` now walks the
-  whole subtree. It walks `getChildProcessor` directly rather than using `Processor::Iterator`,
-  whose constructor takes the iterator lock: this runs on the sample loading thread, which may hold
-  the sample lock, and `LockHelpers` gives those two the same priority so they must not be nested.
+- `clearDisplayValues` prenait un `ScopedTryReadLock` et retournait silencieusement en cas d'echec, en copiant
+  `setGainValues`. C'est correct pour `setGainValues`, qui tourne a chaque bloc et a une autre
+  chance au suivant ; c'est faux ici, parce que c'est la *derniere* ecriture que la matrice recoit
+  avant que le processeur arrete de rendre. Un try lock rate figeait le meter pour de bon. Il prend maintenant
+  le `ScopedReadLock` bloquant -- le meme lock sous lequel `setGainValues` ecrit, le write lock ne
+  protegeant qu'un changement du nombre de canaux -- ce qui est permis parce que ce n'est jamais le thread audio.
+- Seule la matrice du synth bypasse etait videe. `ModulatorSynthChain` saute un enfant bypasse
+  *avant* `renderNextBlockWithModulators` (`ModulatorSynthChain.cpp:364`), donc tout ce qui est sous le
+  bypass arrete de rendre sans jamais recevoir son propre `softBypassStateChanged`, et chaque
+  `RoutableProcessor` la-dessous se fige de la meme facon. `clearDisplayValuesRecursive` parcourt maintenant
+  tout le sous-arbre. Il parcourt `getChildProcessor` directement plutot que d'utiliser `Processor::Iterator`,
+  dont le constructeur prend l'iterator lock : ceci tourne sur le sample loading thread, qui peut tenir
+  le sample lock, et `LockHelpers` donne a ces deux-la la meme priorite, donc ils ne doivent pas etre imbriques.
 
-  This one is engine-side only today. All 32 `MatrixPeakMeter` tiles in the Dread Drumz UI bind
-  `containerChN`, `gainMaster` or a `send*Channel`, never a processor *inside* a container, so the
-  channel bypass never hit the gap on this project. It would bite the moment a meter is pointed at
-  an effect or a sampler under a container that can be bypassed.
+  Celui-ci est uniquement cote moteur aujourd'hui. Les 32 tuiles `MatrixPeakMeter` de l'UI Dread Drumz se lient a
+  `containerChN`, `gainMaster` ou un `send*Channel`, jamais a un processeur *a l'interieur* d'un container, donc le
+  bypass de voie n'a jamais touche ce trou sur ce projet. Ca mordrait des qu'un meter viserait
+  un effet ou un sampler sous un container bypassable.
 
-**Not verified in a build yet.** The report that the bug was still live came from HISE built
-2026-09-04 09:48 and `Dread Drumz.vst3` built 2026-09-05 08:57, both older than the 09:32 source
-edit. Compare the binary mtime against the source before concluding anything about this one.
+**Pas encore verifie dans un build.** Le signalement que le bug etait toujours present venait d'un HISE builde le
+2026-09-04 09:48 et d'un `Dread Drumz.vst3` builde le 2026-09-05 08:57, tous deux plus anciens que la modification du
+source de 09:32. Comparer le mtime du binaire avec celui du source avant de conclure quoi que ce soit sur celui-ci.
 
-## NOTE 5 -- a two column preset browser never selects its bank column -- *patched, unverified*
+## NOTE 5 -- un preset browser a deux colonnes ne selectionne jamais sa colonne de banque -- *patched, non verifie*
 
-Found on Dread Drumz (BUG 72): the kit browser comes up with the preset selected on the right and
-**nothing** selected in the bank column on the left, so the user can read which preset is loaded but
-not which bank it belongs to. `NumColumns: 2` in the floating tile data.
+Trouve sur Dread Drumz (BUG 72) : le navigateur de kits s'ouvre avec le preset selectionne a droite et
+**rien** de selectionne dans la colonne de banque a gauche, donc l'utilisateur voit quel preset est charge mais
+pas a quelle banque il appartient. `NumColumns: 2` dans les donnees de la floating tile.
 
-**Cause, two paths.**
+**Cause, deux chemins.**
 
-*Construction.* `numColumns` is `3` by default (`PresetBrowser.h:292`). The constructor calls
-`showLoadedPreset()` (`PresetBrowser.cpp:586`) **before** `setOptions()` applies the layout the
-interface actually asks for. Under three columns that function computes
+*Construction.* `numColumns` vaut `3` par defaut (`PresetBrowser.h:292`). Le constructeur appelle
+`showLoadedPreset()` (`PresetBrowser.cpp:586`) **avant** que `setOptions()` applique la disposition que
+l'interface demande reellement. Avec trois colonnes, cette fonction calcule
 
 ```cpp
 File category = f.getParentDirectory();
@@ -224,34 +224,34 @@ if (numColumns == 2) bank = category;      // not taken: numColumns is still 3
 bankColumn->setSelectedFile(bank, dontSendNotification);
 ```
 
-so it looks for the preset's *grandparent* directory in a column that lists its *parents*.
-`ColumnListModel::getIndexForFile` returns -1 and `setSelectedFile` falls through to
-`listbox->deselectAllRows()`. `setNumColumns()` then only called `resized()`, so nothing ever
-selected it again.
+donc elle cherche le repertoire *grand-parent* du preset dans une colonne qui liste ses *parents*.
+`ColumnListModel::getIndexForFile` renvoie -1 et `setSelectedFile` tombe sur
+`listbox->deselectAllRows()`. `setNumColumns()` n'appelait ensuite que `resized()`, donc rien ne la
+selectionnait plus jamais.
 
-*Every later load.* `presetChanged()` (`PresetBrowser.cpp:822`) short-circuits to the preset column
-alone when `allPresets[currentlyLoadedPreset] == newPreset`. That is not the exception, it is the
-common path: a preset loaded from outside the browser -- a host restoring its state, the prev/next
-buttons, a script call -- reaches the callback with `currentlyLoadedPreset` already pointing at it.
-The bank column was never touched.
+*Chaque chargement suivant.* `presetChanged()` (`PresetBrowser.cpp:822`) court-circuite vers la seule colonne
+des presets quand `allPresets[currentlyLoadedPreset] == newPreset`. Ce n'est pas l'exception, c'est le
+chemin courant : un preset charge depuis l'exterieur du navigateur -- un hote qui restaure son etat, les boutons
+precedent/suivant, un appel de script -- arrive au callback avec `currentlyLoadedPreset` pointant deja dessus.
+La colonne de banque n'etait jamais touchee.
 
-**Fix.** Three pieces:
+**Correctif.** Trois morceaux :
 
-- `setNumColumns()` re-runs `showLoadedPreset()` when the count changes, so the columns are settled
-  against the layout now in force. Guarded to skip single column mode, where `rebuildAllPresets()`
-  has just re-rooted the preset column at the library root to list every preset flat and
-  `showLoadedPreset()` would narrow it back to one folder.
-- the short-circuit in `presetChanged()` calls the new `selectParentColumnsFor(newPreset)`.
-- `selectParentColumnsFor()` selects the bank (and, with three columns, the category) column
-  *without* re-rooting. `showLoadedPreset()` re-roots as it goes, which would scroll the user away
-  from whatever they were browsing -- fine when the browser is being set up, wrong on every preset
-  change.
+- `setNumColumns()` relance `showLoadedPreset()` quand le nombre change, pour que les colonnes soient calees
+  sur la disposition desormais en vigueur. Protege pour sauter le mode une colonne, ou `rebuildAllPresets()`
+  vient de re-enraciner la colonne des presets a la racine de la bibliotheque pour lister tous les presets a plat, et ou
+  `showLoadedPreset()` la reduirait de nouveau a un seul dossier.
+- le court-circuit de `presetChanged()` appelle le nouveau `selectParentColumnsFor(newPreset)`.
+- `selectParentColumnsFor()` selectionne la colonne de banque (et, avec trois colonnes, celle de categorie)
+  *sans* re-enraciner. `showLoadedPreset()` re-enracine au passage, ce qui eloignerait l'utilisateur
+  de ce qu'il etait en train de parcourir -- correct quand le navigateur est en cours d'initialisation, faux a chaque
+  changement de preset.
 
-Both paths were read off the source rather than observed under a debugger: the plugin-side symptom
-matches (blank bank column at startup, and after `Engine.loadUserPreset`), and rebuilding the tile
-through `setContentData` -- constructor, hence `showLoadedPreset()` under the wrong column count --
-did not restore it either, which is what pointed at the constructor ordering.
+Les deux chemins ont ete deduits du source plutot qu'observes au debugger : le symptome cote plugin
+correspond (colonne de banque vide au demarrage, et apres `Engine.loadUserPreset`), et reconstruire la tuile
+via `setContentData` -- constructeur, donc `showLoadedPreset()` avec le mauvais nombre de colonnes --
+ne la restaurait pas non plus, ce qui a oriente vers l'ordre du constructeur.
 
-**Verified 2026-09-11.** In the HISE IDE: the bank column selects correctly both when a preset is
-loaded by script and when the load lands in a different bank, with the preset column re-rooting as
-before. The Dread Drumz author then confirmed the exported plugin compiles and works in REAPER.
+**Verifie le 2026-09-11.** Dans l'IDE HISE : la colonne de banque se selectionne correctement aussi bien quand un preset est
+charge par script que quand le chargement tombe dans une autre banque, la colonne des presets se re-enracinant comme
+avant. L'auteur de Dread Drumz a ensuite confirme que le plugin exporte compile et fonctionne dans REAPER.

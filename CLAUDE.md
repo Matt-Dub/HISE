@@ -1,106 +1,106 @@
-# AGENTS.md - HISE Modules Repository
+# AGENTS.md - Depot des modules HISE
 
-## ABSOLUTE RULES
+## REGLES ABSOLUES
 
-**NO EM-DASHES. NO SMART QUOTES. NO NON-ASCII CHARACTERS. EVER.** All text output - code, comments, documentation, strings, commit messages - must be ASCII-only. Use regular dashes (-), straight quotes, and three dots (...). This rule is non-negotiable and applies to every file in this repository without exception.
+**PAS DE TIRETS CADRATINS. PAS DE GUILLEMETS TYPOGRAPHIQUES. AUCUN CARACTERE NON-ASCII. JAMAIS.** Toute sortie texte - code, commentaires, documentation, chaines, messages de commit - doit etre en ASCII strict. Utiliser des tirets simples (-), des guillemets droits et trois points (...). Cette regle n'est pas negociable et s'applique a tous les fichiers de ce depot sans exception.
 
-## Project Overview
+## Vue d'ensemble du projet
 
-HISE (Hart Instruments Sampling Engine) is a cross-platform C++17 audio framework built on JUCE for creating virtual instruments (VST/AU/AAX plugins and standalone apps). This repository contains the core modules layer (`hi_core`, `hi_backend`, `hi_scripting`, `hi_dsp_library`, etc.).
+HISE (Hart Instruments Sampling Engine) est un framework audio C++17 multiplateforme construit sur JUCE pour creer des instruments virtuels (plugins VST/AU/AAX et applications standalone). Ce depot contient la couche des modules coeur (`hi_core`, `hi_backend`, `hi_scripting`, `hi_dsp_library`, etc.).
 
-## Build System
+## Systeme de build
 
-HISE uses **Projucer** (JUCE's project tool) to generate IDE projects from `.jucer` files. There is no CMake build at the project level.
+HISE utilise **Projucer** (l'outil de projet de JUCE) pour generer les projets IDE a partir des fichiers `.jucer`. Il n'y a pas de build CMake au niveau du projet.
 
-**IMPORTANT: Never attempt to build HISE yourself on macOS or Windows. The maintainer (Christoph) always builds.**
+**IMPORTANT : ne jamais tenter de builder HISE soi-meme sous macOS ou Windows. C'est toujours le mainteneur (Christoph) qui build.**
 
-**Exception - Linux:** on Linux, building HISE is allowed. Use the Projucer-generated makefile:
+**Exception - Linux :** sous Linux, builder HISE est autorise. Utiliser le makefile genere par Projucer :
 `cd projects/standalone/Builds/LinuxMakefile && make CONFIG=<Debug|Release|DebugWithFaust|ReleaseWithFaust> -j16`
 
-**Git:** this checkout is a personal fork of HISE (`origin` = `Matt-Dub/HISE`), not Christoph's repository. Git operations on the fork are allowed: commit, merge, pull and push on the personal dev branch `custom-develop` and on any branch of `origin`. What stays off limits is anything targeting `upstream` (`christophhart/HISE`) -- never push there, and never rewrite published history. Christoph handles all commits on the upstream repository.
+**Git :** ce checkout est un fork personnel de HISE (`origin` = `Matt-Dub/HISE`), pas le depot de Christoph. Les operations Git sur le fork sont autorisees : commit, merge, pull et push sur la branche de dev personnelle `custom-develop` et sur toute branche d'`origin`. Ce qui reste interdit, c'est tout ce qui vise `upstream` (`christophhart/HISE`) -- ne jamais y pousser, et ne jamais reecrire un historique publie. Christoph gere tous les commits sur le depot upstream.
 
-### Build Configurations
+### Configurations de build
 
-| Config | Purpose | Key Defines |
-|--------|---------|-------------|
-| Debug | Development | Standard debug |
-| Release | Production (with LTO) | Optimized |
-| CI | CI builds + unit tests | `HI_RUN_UNIT_TESTS=1`, `HISE_CI=1` |
-| Minimal Build | Debug without optional modules | No Faust/Loris/rLottie/RTNeural |
+| Config | Usage | Defines cles |
+|--------|-------|--------------|
+| Debug | Developpement | Debug standard |
+| Release | Production (avec LTO) | Optimise |
+| CI | Builds CI + tests unitaires | `HI_RUN_UNIT_TESTS=1`, `HISE_CI=1` |
+| Minimal Build | Debug sans les modules optionnels | Sans Faust/Loris/rLottie/RTNeural |
 
-Builds are done manually by the maintainer using Projucer-generated IDE projects (Visual Studio / Xcode). Unit tests are run by the maintainer in the debugger after each feature iteration. Never attempt to build or run tests yourself, except building on Linux (see above).
+Les builds sont faits a la main par le mainteneur avec les projets IDE generes par Projucer (Visual Studio / Xcode). Les tests unitaires sont lances par le mainteneur dans le debugger apres chaque iteration de fonctionnalite. Ne jamais tenter de builder ou de lancer les tests soi-meme, sauf le build sous Linux (voir plus haut).
 
-## Build Configurations (Backend vs Frontend vs DLL)
+## Cibles de build (Backend vs Frontend vs DLL)
 
-HISE has three build targets with mutually exclusive preprocessor configurations:
+HISE a trois cibles de build avec des configurations de preprocesseur mutuellement exclusives :
 
-| Build Target | `USE_BACKEND` | `USE_FRONTEND` | `HI_EXPORT_AS_PROJECT_DLL` |
-|--------------|---------------|----------------|---------------------------|
-| **HISE IDE** | 1 | 0 | 0 |
-| **Exported Plugin** | 0 | 1 | 0 |
-| **Project DLL** | 0 | 0 | 1 |
+| Cible de build | `USE_BACKEND` | `USE_FRONTEND` | `HI_EXPORT_AS_PROJECT_DLL` |
+|----------------|---------------|----------------|---------------------------|
+| **IDE HISE** | 1 | 0 | 0 |
+| **Plugin exporte** | 0 | 1 | 0 |
+| **DLL de projet** | 0 | 0 | 1 |
 
-- **Backend** (`BackendProcessor`, `hi_backend` module): Full IDE with editors, console, export tools, REST API
-- **Frontend** (`FrontendProcessor`, `hi_frontend` module): Exported plugins with embedded presets, minimal footprint
-- **Project DLL**: Custom C++ DSP code loaded by the HISE IDE at runtime; at export time this code is baked directly into the plugin binary
+- **Backend** (`BackendProcessor`, module `hi_backend`) : IDE complet avec editeurs, console, outils d'export, API REST
+- **Frontend** (`FrontendProcessor`, module `hi_frontend`) : plugins exportes avec presets embarques, empreinte minimale
+- **DLL de projet** : code DSP C++ personnalise charge par l'IDE HISE a l'execution ; a l'export, ce code est integre directement dans le binaire du plugin
 
-IDE-specific code (editors, debug output, development tools) must be guarded with `#if USE_BACKEND` to avoid binary bloat and runtime overhead in exported plugins. See `guidelines/development/build-configurations.md` for full details.
+Le code specifique a l'IDE (editeurs, sortie de debug, outils de dev) doit etre protege par `#if USE_BACKEND` pour eviter d'alourdir le binaire et le cout a l'execution dans les plugins exportes. Voir `guidelines/development/build-configurations.md` pour le detail complet.
 
-## Code Style
+## Style de code
 
-### Language & Framework
+### Langage et framework
 
-- **C++17** with JUCE framework
-- **Unity builds**: Each module has a top-level header (e.g., `hi_core.h`) and one or more `.cpp` files that `#include` all source files. Larger modules use multiple translation units (e.g., `hi_scripting_02.cpp`) to avoid compiler out-of-memory issues, or to isolate third-party code that is incompatible with unity builds (e.g., `hi_loris_12.cpp`). Do NOT add individual `.cpp` files to build systems -- add `#include` directives in the module's unity `.cpp` file.
-- All code lives in the `hise` namespace with `using namespace juce;`
+- **C++17** avec le framework JUCE
+- **Unity builds** : chaque module a un header de premier niveau (ex. `hi_core.h`) et un ou plusieurs fichiers `.cpp` qui font `#include` de tous les fichiers source. Les gros modules utilisent plusieurs unites de traduction (ex. `hi_scripting_02.cpp`) pour eviter que le compilateur manque de memoire, ou pour isoler du code tiers incompatible avec les unity builds (ex. `hi_loris_12.cpp`). Ne PAS ajouter de fichiers `.cpp` individuels aux systemes de build -- ajouter des directives `#include` dans le `.cpp` unity du module.
+- Tout le code vit dans le namespace `hise` avec `using namespace juce;`
 
-### Naming Conventions
+### Conventions de nommage
 
-| Element | Convention | Examples |
+| Element | Convention | Exemples |
 |---------|-----------|----------|
 | Classes/Structs | PascalCase | `MainController`, `RestServer` |
-| Methods/Functions | camelCase | `setupUIUpdater()`, `handleRequest()` |
-| Member variables | camelCase, no prefix | `sampleRate`, `blockSize` |
-| Constants | kPascalCase | `kSampleRate`, `kBlockSize` |
+| Methodes/Fonctions | camelCase | `setupUIUpdater()`, `handleRequest()` |
+| Variables membres | camelCase, sans prefixe | `sampleRate`, `blockSize` |
+| Constantes | kPascalCase | `kSampleRate`, `kBlockSize` |
 | Macros/Defines | ALL_CAPS | `HI_RUN_UNIT_TESTS`, `SIGNAL_COLOUR` |
-| Template params | Single uppercase or PascalCase | `T`, `NV`, `NumVoices` |
-| Identifiers (JUCE) | `DECLARE_ID(camelCase)` | `DECLARE_ID(moduleId)` |
+| Parametres template | Majuscule unique ou PascalCase | `T`, `NV`, `NumVoices` |
+| Identifiants (JUCE) | `DECLARE_ID(camelCase)` | `DECLARE_ID(moduleId)` |
 
-### Formatting
+### Formatage
 
-Default JUCE coding style with HISE-specific modifications:
-- **Tabs** for indentation (not spaces)
-- **Allman/break brace style** (opening brace on its own line)
-- **120-character** max line length
-- No member variable prefixes (`m_`, `_`, etc.)
+Style de code JUCE par defaut avec des modifications propres a HISE :
+- **Tabulations** pour l'indentation (pas d'espaces)
+- **Style d'accolades Allman/break** (accolade ouvrante sur sa propre ligne)
+- Longueur de ligne max **120 caracteres**
+- Pas de prefixe sur les variables membres (`m_`, `_`, etc.)
 
 ### Includes
 
-- Never put test code in headers (static registration causes duplicate test runs)
-- Test files are `.cpp` included inside `#if HI_RUN_UNIT_TESTS` guards in unity build files
-- Module headers include other module headers and all internal headers
+- Ne jamais mettre de code de test dans les headers (l'enregistrement statique provoque des tests executes en double)
+- Les fichiers de test sont des `.cpp` inclus sous des gardes `#if HI_RUN_UNIT_TESTS` dans les fichiers unity build
+- Les headers de module incluent les headers des autres modules et tous les headers internes
 
-### Error Handling & Memory
+### Gestion des erreurs et memoire
 
-- `jassert(condition)` for debug assertions; `jassertfalse` for unconditional debug assertion
-- `req->fail(statusCode, "msg")` for REST API errors
-- `if (auto x = ...)` for RAII lock/guard patterns with `operator bool()`
-- `std::unique_ptr<T>` or `ScopedPointer<T>` for owned objects
-- `ReferenceCountedObjectPtr<T>` for JUCE reference-counted objects
-- Always add `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ClassName)` to component classes
+- `jassert(condition)` pour les assertions de debug ; `jassertfalse` pour une assertion de debug inconditionnelle
+- `req->fail(statusCode, "msg")` pour les erreurs de l'API REST
+- `if (auto x = ...)` pour les patterns RAII de lock/garde avec `operator bool()`
+- `std::unique_ptr<T>` ou `ScopedPointer<T>` pour les objets possedes
+- `ReferenceCountedObjectPtr<T>` pour les objets JUCE a comptage de references
+- Toujours ajouter `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ClassName)` aux classes de composants
 
 ### Threading
 
-HISE uses a lock-free audio architecture. The `MainController::KillStateHandler` coordinates safe cross-thread operations by suspending audio processing (killing voices, outputting silence) rather than blocking. Use `killVoicesAndCall()` for any operation that modifies audio-thread-accessible data. Never block on the audio thread -- no locks, no allocations, no I/O. See `guidelines/development/threading-system.md` for full details including lock priority, `SimpleReadWriteLock`, and `AudioThreadGuard`.
+HISE utilise une architecture audio sans lock. Le `MainController::KillStateHandler` coordonne les operations inter-threads sures en suspendant le traitement audio (coupure des voix, sortie de silence) plutot qu'en bloquant. Utiliser `killVoicesAndCall()` pour toute operation qui modifie des donnees accessibles depuis le thread audio. Ne jamais bloquer le thread audio -- pas de locks, pas d'allocations, pas d'I/O. Voir `guidelines/development/threading-system.md` pour le detail complet, y compris la priorite des locks, `SimpleReadWriteLock` et `AudioThreadGuard`.
 
-### Comments & Documentation
+### Commentaires et documentation
 
 ```cpp
 /** Doxygen-style for classes and public methods */
 // Inline comments for implementation details
 ```
 
-Test documentation uses a three-part format:
+La documentation des tests utilise un format en trois parties :
 ```cpp
 /** Setup: [test configuration]
  *  Scenario: [what happens]
@@ -108,51 +108,51 @@ Test documentation uses a three-part format:
  */
 ```
 
-### UI Code Conventions
+### Conventions du code UI
 
-- Fonts: `GLOBAL_FONT()`, `GLOBAL_BOLD_FONT()`
-- Colors: `Colour(SIGNAL_COLOUR)` (accent), `HISE_OK_COLOUR`, `HISE_WARNING_COLOUR`, `HISE_ERROR_COLOUR`
-- Background: `Colour(0xFF333333)`, Text: `Colours::white.withAlpha(0.8f)`
-- Standard padding: 4px; between elements: 8px
-- Use `GlobalHiseLookAndFeel` for styling; subclass it for custom overrides
+- Polices : `GLOBAL_FONT()`, `GLOBAL_BOLD_FONT()`
+- Couleurs : `Colour(SIGNAL_COLOUR)` (accent), `HISE_OK_COLOUR`, `HISE_WARNING_COLOUR`, `HISE_ERROR_COLOUR`
+- Fond : `Colour(0xFF333333)`, texte : `Colours::white.withAlpha(0.8f)`
+- Padding standard : 4px ; entre elements : 8px
+- Utiliser `GlobalHiseLookAndFeel` pour le style ; le sous-classer pour des surcharges personnalisees
 
-## Architecture Guidelines
+## Principes d'architecture
 
-1. **Research before acting** -- understand existing code and the architectural "why" before proposing changes
-2. **Extend existing patterns** rather than inventing new abstractions
-3. **Don't over-engineer** -- start with minimal, targeted fixes
-4. **Separate logic verification from implementation** -- understand, verify design, then implement
-5. **Verify changes end-to-end** -- watch for unnecessary casts, workarounds, pattern violations
-6. **Comment deviations** -- explain why, when, and safety when deviating from patterns
-7. **Challenge proposals** -- don't assume suggestions are optimal; voice concerns explicitly
+1. **Se renseigner avant d'agir** -- comprendre le code existant et le "pourquoi" architectural avant de proposer des changements
+2. **Etendre les patterns existants** plutot qu'inventer de nouvelles abstractions
+3. **Ne pas sur-concevoir** -- commencer par des correctifs minimaux et cibles
+4. **Separer la verification de la logique de l'implementation** -- comprendre, verifier la conception, puis implementer
+5. **Verifier les changements de bout en bout** -- surveiller les casts inutiles, les contournements, les violations de patterns
+6. **Commenter les ecarts** -- expliquer pourquoi, quand, et en quoi c'est sur quand on s'ecarte des patterns
+7. **Remettre en question les propositions** -- ne pas supposer que les suggestions sont optimales ; exprimer ses reserves explicitement
 
-## Key Directories
+## Repertoires cles
 
-| Directory | Purpose |
-|-----------|---------|
-| `hi_core/` | Core: MainController, DSP base, event buffers |
-| `hi_backend/` | Backend IDE, REST API server, AI tools (`USE_BACKEND` only) |
-| `hi_scripting/` | HISEScript engine, ScriptNode, JavaScript API |
-| `hi_dsp_library/` | DSP nodes, filters, effects, unit tests |
-| `hi_streaming/` | Audio streaming, time stretching |
-| `hi_tools/` | Utilities: markdown, CSS, binary data |
-| `hi_frontend/` | Exported plugin runtime (`USE_FRONTEND` only) |
-| `hi_snex/` | SNEX JIT compiler |
-| `guidelines/` | AI-focused development docs (style, API, architecture) |
-| `tools/auto_build/` | CI scripts, build automation |
+| Repertoire | Role |
+|-----------|------|
+| `hi_core/` | Coeur : MainController, base DSP, buffers d'evenements |
+| `hi_backend/` | IDE backend, serveur API REST, outils IA (`USE_BACKEND` uniquement) |
+| `hi_scripting/` | Moteur HISEScript, ScriptNode, API JavaScript |
+| `hi_dsp_library/` | Noeuds DSP, filtres, effets, tests unitaires |
+| `hi_streaming/` | Streaming audio, time stretching |
+| `hi_tools/` | Utilitaires : markdown, CSS, donnees binaires |
+| `hi_frontend/` | Runtime des plugins exportes (`USE_FRONTEND` uniquement) |
+| `hi_snex/` | Compilateur JIT SNEX |
+| `guidelines/` | Docs de developpement orientees IA (style, API, architecture) |
+| `tools/auto_build/` | Scripts CI, automatisation du build |
 
-## REST API Development
+## Developpement de l'API REST
 
-When working on the REST API (`hi_backend/backend/ai_tools/`):
+Pour travailler sur l'API REST (`hi_backend/backend/ai_tools/`) :
 
-1. Add route to `ApiRoute` enum in `RestHelpers.h`
-2. Add metadata in `RestHelpers.cpp` `getRouteMetadata()` (in enum order)
-3. Declare handler in `RestHelpers.h`, implement in `RestHelpers.cpp`
-4. Add switch case in `BackendProcessor.cpp` `onAsyncRequest()`
-5. Add unit test in `ServerUnitTests.cpp` (auto-verified by `verifyAllEndpointsTested()`)
+1. Ajouter la route a l'enum `ApiRoute` dans `RestHelpers.h`
+2. Ajouter les metadonnees dans `getRouteMetadata()` de `RestHelpers.cpp` (dans l'ordre de l'enum)
+3. Declarer le handler dans `RestHelpers.h`, l'implementer dans `RestHelpers.cpp`
+4. Ajouter le case du switch dans `onAsyncRequest()` de `BackendProcessor.cpp`
+5. Ajouter un test unitaire dans `ServerUnitTests.cpp` (verifie automatiquement par `verifyAllEndpointsTested()`)
 
-## Further Reading
+## Pour aller plus loin
 
-Detailed guidelines in `guidelines/`: `development/build-configurations.md` (backend/frontend/DLL architecture), `development/threading-system.md` (threading system), `development/cpp-architecture.md` (architecture), `development/unit-testing.md` (test patterns), `development/voice-setter-system.md` (UIUpdater/voice protection), `style/cpp-ui.md` (UI conventions), `style/hisescript.md` (HISEScript quirks), `api/rest-api.md` (full REST API spec), `api/rest-api-development.md` (adding endpoints).
+Guides detailles dans `guidelines/` : `development/build-configurations.md` (architecture backend/frontend/DLL), `development/threading-system.md` (systeme de threading), `development/cpp-architecture.md` (architecture), `development/unit-testing.md` (patterns de test), `development/voice-setter-system.md` (UIUpdater/protection des voix), `style/cpp-ui.md` (conventions UI), `style/hisescript.md` (bizarreries de HISEScript), `api/rest-api.md` (spec complete de l'API REST), `api/rest-api-development.md` (ajout d'endpoints).
 
-SilverBullet: Projects/HISE Fork/
+SilverBullet : Projects/HISE Fork/
