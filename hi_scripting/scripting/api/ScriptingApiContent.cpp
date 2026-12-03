@@ -4771,7 +4771,12 @@ void ScriptingApi::Content::ScriptPanel::setLoadingCallback(var loadingCallback)
 	}
     else
     {
-        getScriptProcessor()->getMainController_()->getSampleManager().removePreloadListener(this);
+        // At shutdown, Content::cleanJavascriptObjects() clears every panel's
+        // callbacks after the script processor is gone: getScriptProcessor()
+        // is then null. The listener is a WeakReference in the SampleManager,
+        // so leaving it registered is safe.
+        if (auto sp = getScriptProcessor())
+            sp->getMainController_()->getSampleManager().removePreloadListener(this);
 		loadRoutine = WeakCallbackHolder(getScriptProcessor(), this, var(), 1);
     }
 }
