@@ -197,6 +197,19 @@ public:
 
 	virtual void stopMonophonicVoice();
 
+#if HISE_FL_DIAG
+	int flDiagSlot = -1;
+	float flDiagLastAttributes[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	bool flDiagHasLastAttributes = false;
+	bool flDiagLastBypassed = false;
+
+	/** Only implemented by effects with extra state worth logging, -1 otherwise. */
+	virtual int flDiagGetExtraState() const { return -1; }
+
+	/** Called from the effect chain after this effect rendered its block. */
+	void flDiagAfterRender(AudioSampleBuffer& b);
+#endif
+
 	void setKillBuffer(AudioSampleBuffer& b);
 
 	virtual void resetMonophonicVoice();

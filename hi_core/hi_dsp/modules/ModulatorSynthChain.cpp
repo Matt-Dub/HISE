@@ -163,6 +163,23 @@ const Processor * ModulatorSynthChain::getChildProcessor(int processorIndex) con
 void ModulatorSynthChain::prepareToPlay(double newSampleRate, int samplesPerBlock)
 {
 	ModulatorSynth::prepareToPlay(newSampleRate, samplesPerBlock);
+#if HISE_FL_DIAG
+	// Only the chains carrying bus 0 are probed: the root, BusMaster and BusDrums
+	const auto flDiagIsRoot = getMainController()->getMainSynthChain() == this;
+
+	if (flDiagIsRoot || getId() == "BusMaster" || getId() == "BusDrums")
+	{
+		const String flDiagChainName = flDiagIsRoot ? String("root") : getId();
+		auto& flDiagProbes = getMainController()->flDiagProbes;
+
+		flDiagChainName.copyToUTF8(flDiagName, sizeof(flDiagName));
+		flDiagSlotPreFx = flDiagProbes.registerSlot(flDiagChainName + " preFX ch0-1");
+		effectChain->flDiagRegisterProbes(flDiagChainName);
+		flDiagSlotPostFx = flDiagProbes.registerSlot(flDiagChainName + " postFX ch0-1");
+		flDiagSlotPostFxOthers = flDiagProbes.registerSlot(flDiagChainName + " postFX others");
+		flDiagIsProbed = true;
+	}
+#endif
 
 	for (auto s: synths)
 		s->prepareToPlay(newSampleRate, samplesPerBlock);
@@ -260,6 +277,46 @@ bool ModulatorSynthChain::areAllChildSynthsIdle() const
 
 	return true;
 }
+
+#if HISE_FL_DIAG
+void ModulatorSynthChain::flDiagProbeBeforeEffects()
+{
+	if (!flDiagIsProbed || internalBuffer.getNumChannels() < 2)
+		return;
+
+	auto mc = getMainController();
+	auto instance = mc->flDiagGetInstance();
+
+	mc->flDiagProbes.addStereo(flDiagSlotPreFx, internalBuffer.getReadPointer(0), internalBuffer.getReadPointer(1), internalBuffer.getNumSamples());
+
+	const auto connectionLeft = getMatrix().getConnectionForSourceChannel(0);
+	const auto connectionRight = getMatrix().getConnectionForSourceChannel(1);
+	const auto connectionChanged = connectionLeft != flDiagLastConnectionLeft || connectionRight != flDiagLastConnectionRight;
+
+	if (connectionChanged || mc->flDiagEmitThisBlock)
+	{
+		const auto prefix = connectionChanged ? "chain MATRIX CHANGED(src0,src1,numSource,numDest,bypassed) | gain,balL,balR " : "chain state(src0,src1,numSource,numDest,bypassed) | gain,balL,balR ";
+
+		juce::fldiag::logWithSuffix(instance, prefix, flDiagName,
+			{ (int64)connectionLeft, (int64)connectionRight, (int64)getMatrix().getNumSourceChannels(), (int64)getMatrix().getNumDestinationChannels(), (int64)isBypassed() },
+			{ getGain(), getBalance(false), getBalance(true) });
+
+		flDiagLastConnectionLeft = connectionLeft;
+		flDiagLastConnectionRight = connectionRight;
+	}
+}
+
+void ModulatorSynthChain::flDiagProbeAfterEffects()
+{
+	if (!flDiagIsProbed || internalBuffer.getNumChannels() < 2)
+		return;
+
+	auto& probes = getMainController()->flDiagProbes;
+
+	probes.addStereo(flDiagSlotPostFx, internalBuffer.getReadPointer(0), internalBuffer.getReadPointer(1), internalBuffer.getNumSamples());
+	probes.addOtherChannels(flDiagSlotPostFxOthers, internalBuffer.getArrayOfReadPointers(), 2, internalBuffer.getNumChannels(), internalBuffer.getNumSamples());
+}
+#endif
 
 void ModulatorSynthChain::renderNextBlockWithModulators(AudioSampleBuffer &buffer, const HiseEventBuffer &inputMidiBuffer)
 {
@@ -404,6 +461,10 @@ void ModulatorSynthChain::renderNextBlockWithModulators(AudioSampleBuffer &buffe
 		handleHiseEvent(*e);
 	}
 
+#if HISE_FL_DIAG
+	flDiagProbeBeforeEffects();
+#endif
+
 #if HISE_SKIP_IDLE_SYNTH_BLOCKS
 	if (!isRoot && areAllChildSynthsIdle() && effectChain->leavesSilentBufferUntouched())
 	{
@@ -423,6 +484,9 @@ void ModulatorSynthChain::renderNextBlockWithModulators(AudioSampleBuffer &buffe
 		Profiler fxp(*this, (int)ProfileEnumIds::RenderFX);
 		effectChain->renderMasterEffects(internalBuffer);
 	}
+#if HISE_FL_DIAG
+	flDiagProbeAfterEffects();
+#endif
 
 	if (internalBuffer.getNumChannels() != 2 || 
 		getMatrix().getConnectionForSourceChannel(0) != 0 ||

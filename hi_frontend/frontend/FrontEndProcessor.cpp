@@ -135,6 +135,10 @@ void FrontendProcessor::processBlock (AudioSampleBuffer& buffer, MidiBuffer& mid
 
 void FrontendProcessor::incActiveEditors()
 {
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe incActiveEditors(before)", { (int64)numActiveEditors });
+	fldiag::startFastWindow();
+#endif
     if (numActiveEditors <= 0)
     {
         updater.suspendState = false;
@@ -148,6 +152,9 @@ void FrontendProcessor::updateSuspendState()
 {
     if(updater.suspendState != getGlobalUIUpdater()->isSuspended())
     {
+#if HISE_FL_DIAG
+		JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe suspendState applied(suspended,numEditors)", { (int64)updater.suspendState, (int64)numActiveEditors });
+#endif
         Processor::Iterator<SuspendableTimer::Manager> iter(getMainSynthChain());
         
         while (auto sm = iter.getNextProcessor())
@@ -159,6 +166,9 @@ void FrontendProcessor::updateSuspendState()
     
 void FrontendProcessor::decActiveEditors()
 {
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe decActiveEditors(before)", { (int64)numActiveEditors });
+#endif
 	numActiveEditors = jmax<int>(0, numActiveEditors - 1);
 
     
@@ -384,6 +394,11 @@ updater(*this)
 #endif
 #endif
 
+#if HISE_FL_DIAG
+	fldiag::acquire();
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe constructed");
+#endif
+
     updater.suspendState = true;
     updater.updateDelayed();
 
@@ -392,6 +407,10 @@ updater(*this)
 
 FrontendProcessor::~FrontendProcessor()
 {
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe destroyed");
+	fldiag::release();
+#endif
 	
 
 	AudioProcessor::removeListener(&getUserPresetHandler());
@@ -500,6 +519,9 @@ const String FrontendProcessor::getName(void) const
 
 void FrontendProcessor::prepareToPlay(double newSampleRate, int samplesPerBlock)
 {
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe prepareToPlay(block) | sampleRate", { (int64)samplesPerBlock }, { (float)newSampleRate });
+#endif
 
 
     getDelayedRenderer().prepareToPlayWrapped(newSampleRate, samplesPerBlock);
@@ -532,6 +554,10 @@ void FrontendProcessor::getStateInformation(MemoryBlock &destData)
 
 void FrontendProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe setStateInformation begin(size,suspended)", { (int64)sizeInBytes, (int64)updater.suspendState });
+	fldiag::startFastWindow();
+#endif
 	bool suspendAfterLoad = false;
 
 	if (updater.suspendState)
@@ -617,6 +643,11 @@ void FrontendProcessor::setStateInformation(const void *data, int sizeInBytes)
 
 #endif
 
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe setStateInformation end(suspendAfterLoad)", { (int64)suspendAfterLoad });
+	fldiag::startFastWindow();
+#endif
+
 	if (suspendAfterLoad)
 	{
 		updater.suspendState = true;
@@ -626,6 +657,9 @@ void FrontendProcessor::setStateInformation(const void *data, int sizeInBytes)
 
 AudioProcessorEditor* FrontendProcessor::createEditor()
 {
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(this), "fe createEditor");
+#endif
 	return new FrontendProcessorEditor(this);
 }
 

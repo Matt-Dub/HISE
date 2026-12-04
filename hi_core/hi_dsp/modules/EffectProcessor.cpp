@@ -186,6 +186,42 @@ void MasterEffectProcessor::setBypassed(bool shouldBeBypassed, NotificationType 
 	setSoftBypass(shouldBeBypassed, getMainController()->shouldUseSoftBypassRamps());
 }
 
+#if HISE_FL_DIAG
+void MasterEffectProcessor::flDiagAfterRender(AudioSampleBuffer& b)
+{
+	if (flDiagSlot == -1 || b.getNumChannels() < 2)
+		return;
+
+	auto mc = getMainController();
+	auto instance = mc->flDiagGetInstance();
+	auto name = mc->flDiagProbes.getName(flDiagSlot);
+
+	mc->flDiagProbes.addStereo(flDiagSlot, b.getReadPointer(0), b.getReadPointer(1), b.getNumSamples());
+
+	float attributes[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	const auto numAttributes = jmin(4, getNumAttributes());
+
+	for (int i = 0; i < numAttributes; i++)
+		attributes[i] = getAttribute(i);
+
+	const auto attributesChanged = !flDiagHasLastAttributes || memcmp(attributes, flDiagLastAttributes, sizeof(attributes)) != 0;
+	const auto bypassChanged = !flDiagHasLastAttributes || flDiagLastBypassed != isBypassed();
+
+	if (attributesChanged || bypassChanged || mc->flDiagEmitThisBlock)
+	{
+		const auto prefix = (attributesChanged || bypassChanged) ? "fx CHANGED(bypassed,softBypass,suspended,silentBuffers,extra) | attr0-3 " : "fx state(bypassed,softBypass,suspended,silentBuffers,extra) | attr0-3 ";
+
+		juce::fldiag::logWithSuffix(instance, prefix, name,
+			{ (int64)isBypassed(), (int64)softBypassState, (int64)masterState.currentlySuspended, (int64)masterState.numSilentBuffers, (int64)flDiagGetExtraState() },
+			{ attributes[0], attributes[1], attributes[2], attributes[3] });
+
+		memcpy(flDiagLastAttributes, attributes, sizeof(attributes));
+		flDiagLastBypassed = isBypassed();
+		flDiagHasLastAttributes = true;
+	}
+}
+#endif
+
 void MasterEffectProcessor::updateSoftBypass()
 {
 	const bool shouldBeBypassed = isBypassed();

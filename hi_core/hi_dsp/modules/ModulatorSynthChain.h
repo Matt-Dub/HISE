@@ -197,6 +197,19 @@ public:
 
 	void onProfileEnableChange() override;
 
+#if HISE_FL_DIAG
+	void flDiagProbeBeforeEffects();
+	void flDiagProbeAfterEffects();
+
+	bool flDiagIsProbed = false;
+	char flDiagName[16] = {};
+	int flDiagSlotPreFx = -1;
+	int flDiagSlotPostFx = -1;
+	int flDiagSlotPostFxOthers = -1;
+	int flDiagLastConnectionLeft = -2;
+	int flDiagLastConnectionRight = -2;
+#endif
+
 	/** Handles the ModulatorSynthChain. */
 	class ModulatorSynthChainHandler: public Chain::Handler
 	{

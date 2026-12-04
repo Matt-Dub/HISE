@@ -1159,6 +1159,13 @@ void MainController::processBlockCommon(AudioSampleBuffer &buffer, MidiBuffer &m
 
 	PerfettoHelpers::setCurrentThreadName("Audio Thread");
 	
+#if HISE_FL_DIAG
+	if (getKillStateHandler().getStateLoadFlag())
+		++flDiagStateLoadReturns;
+
+	flDiagMidiInEvents += midiMessages.getNumEvents();
+#endif
+
     if (getKillStateHandler().getStateLoadFlag())
 		return;
 
@@ -1180,6 +1187,9 @@ void MainController::processBlockCommon(AudioSampleBuffer &buffer, MidiBuffer &m
 	if (!getKillStateHandler().handleKillState())
 	{
 		buffer.clear();
+#if HISE_FL_DIAG
+		++flDiagKillStateReturns;
+#endif
 
 		MidiBuffer::Iterator it(midiMessages);
 
@@ -1289,6 +1299,16 @@ void MainController::processBlockCommon(AudioSampleBuffer &buffer, MidiBuffer &m
 	eventIdHandler.handleEventIds();
 
 	getDebugLogger().logEvents(masterEventBuffer);
+
+#if HISE_FL_DIAG
+	for (auto& flDiagEvent : masterEventBuffer)
+	{
+		++flDiagMasterEvents;
+
+		if (flDiagEvent.isNoteOn())
+			++flDiagMasterNoteOns;
+	}
+#endif
 
 #else
 	ignoreUnused(midiMessages);
@@ -1630,6 +1650,10 @@ void MainController::processBlockCommon(AudioSampleBuffer &buffer, MidiBuffer &m
 
 
 
+#if HISE_FL_DIAG
+	flDiagEmitThisBlock = juce::fldiag::shouldEmit(flDiagLastEmitMs);
+#endif
+
 	synthChain->renderNextBlockWithModulators(thisMultiChannelBuffer, masterEventBuffer);
 
 	const bool isUsingMultiChannel = buffer.getNumChannels() != 2;
@@ -1666,6 +1690,32 @@ void MainController::processBlockCommon(AudioSampleBuffer &buffer, MidiBuffer &m
 
 		
 	}
+#if HISE_FL_DIAG
+	flDiagMaxActiveVoices = jmax(flDiagMaxActiveVoices, (int64)getNumActiveVoices());
+
+	if (thisMultiChannelBuffer.getNumChannels() >= 2 && buffer.getNumChannels() >= 2)
+	{
+		flDiagProbes.addStereo(flDiagSlotInternal, thisMultiChannelBuffer.getReadPointer(0), thisMultiChannelBuffer.getReadPointer(1), numSamplesThisBlock);
+		flDiagProbes.addStereo(flDiagSlotOutput, buffer.getReadPointer(0), buffer.getReadPointer(1), numSamplesThisBlock);
+		flDiagProbes.addOtherChannels(flDiagSlotOutputOthers, buffer.getArrayOfReadPointers(), 2, buffer.getNumChannels(), numSamplesThisBlock);
+	}
+
+	if (flDiagEmitThisBlock)
+	{
+		JUCE_FL_DIAG_LOG(flDiagGetInstance(), "mc block(numChannels,numInternal,stateLoadReturns,killStateReturns,oversampling)",
+			{ (int64)buffer.getNumChannels(), (int64)thisMultiChannelBuffer.getNumChannels(), flDiagStateLoadReturns, flDiagKillStateReturns, (int64)getOversampleFactor() });
+		JUCE_FL_DIAG_LOG(flDiagGetInstance(), "mc midi(midiIn,masterEvents,masterNoteOns,maxVoices)",
+			{ flDiagMidiInEvents, flDiagMasterEvents, flDiagMasterNoteOns, flDiagMaxActiveVoices });
+		flDiagProbes.flush(flDiagGetInstance());
+		flDiagMidiInEvents = 0;
+		flDiagMasterEvents = 0;
+		flDiagMasterNoteOns = 0;
+		flDiagMaxActiveVoices = 0;
+		flDiagStateLoadReturns = 0;
+		flDiagKillStateReturns = 0;
+		flDiagEmitThisBlock = false;
+	}
+#endif
 
 #if USE_HARD_CLIPPER
 	
@@ -1829,6 +1879,12 @@ void MainController::prepareToPlay(double sampleRate_, int samplesPerBlock)
 
 #endif
     
+#if HISE_FL_DIAG
+	flDiagSlotInternal = flDiagProbes.registerSlot("main internal ch0-1");
+	flDiagSlotOutput = flDiagProbes.registerSlot("main output ch0-1");
+	flDiagSlotOutputOthers = flDiagProbes.registerSlot("main output others");
+#endif
+
 	updateMultiChannelBuffer(getMainSynthChain()->getMatrix().getNumSourceChannels());
 	
 

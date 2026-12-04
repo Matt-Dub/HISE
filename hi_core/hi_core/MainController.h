@@ -1552,6 +1552,22 @@ public:
 	DelayedRenderer& getDelayedRenderer() noexcept { return delayedRenderer; };
 	const DelayedRenderer& getDelayedRenderer() const noexcept { return delayedRenderer; };
 
+#if HISE_FL_DIAG
+	juce::fldiag::ProbeTable flDiagProbes;
+	const void* flDiagGetInstance() const noexcept { return thisAsProcessor; }
+	bool flDiagEmitThisBlock = false;
+	double flDiagLastEmitMs = 0.0;
+	int64 flDiagStateLoadReturns = 0;
+	int64 flDiagKillStateReturns = 0;
+	int64 flDiagMidiInEvents = 0;
+	int64 flDiagMasterEvents = 0;
+	int64 flDiagMasterNoteOns = 0;
+	int64 flDiagMaxActiveVoices = 0;
+	int flDiagSlotInternal = -1;
+	int flDiagSlotOutput = -1;
+	int flDiagSlotOutputOthers = -1;
+#endif
+
 	UserPresetHandler& getUserPresetHandler() noexcept { return userPresetHandler; };
 	const UserPresetHandler& getUserPresetHandler() const noexcept { return userPresetHandler; };
 

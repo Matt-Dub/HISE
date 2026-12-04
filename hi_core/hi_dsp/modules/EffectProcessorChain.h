@@ -95,6 +95,9 @@ public:
 	/** true if rendering this chain on a silent buffer without voices would leave the buffer silent
 	*	and change no effect state, so the owning synth can skip the block. */
 	bool leavesSilentBufferUntouched() const;
+#if HISE_FL_DIAG
+	void flDiagRegisterProbes(const String& prefix);
+#endif
 
 	void killMasterEffects();
 

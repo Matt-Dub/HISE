@@ -36,6 +36,9 @@ FrontendProcessorEditor::FrontendProcessorEditor(FrontendProcessor *fp) :
 AudioProcessorEditor(fp)
 {
 	ScopedValueSetter<bool> svs(fp->getInterfaceCreationFlag(), true);
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(fp), "editor constructor begin");
+#endif
 
 	usesOpenGl = dynamic_cast<GlobalSettingManager*>(fp)->useOpenGL;
 	
@@ -195,12 +198,19 @@ AudioProcessorEditor(fp)
 	
 #endif
         
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(static_cast<AudioProcessor*>(fp), "editor constructor end");
+#endif
+
 	if (FullInstrumentExpansion::isEnabled(getMainController()))
 		getMainController()->getLockFreeDispatcher().addPresetLoadListener(this);
 }
 
 FrontendProcessorEditor::~FrontendProcessorEditor()
 {
+#if HISE_FL_DIAG
+	JUCE_FL_DIAG_LOG(getAudioProcessor(), "editor destroyed");
+#endif
 	detachOpenGl();
 
 	if (FullInstrumentExpansion::isEnabled(getMainController()))

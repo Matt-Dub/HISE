@@ -276,6 +276,14 @@ EffectProcessorChain::EffectChainHandler::EffectChainHandler(EffectProcessorChai
 EffectProcessorChain::EffectChainHandler::~EffectChainHandler()
 {}
 
+#if HISE_FL_DIAG
+void EffectProcessorChain::flDiagRegisterProbes(const String& prefix)
+{
+	for (auto mfx : masterEffects)
+		mfx->flDiagSlot = getMainController()->flDiagProbes.registerSlot(prefix + "/" + mfx->getId() + " post");
+}
+#endif
+
 void EffectProcessorChain::renderMasterEffects(AudioSampleBuffer &b)
 {
 	if (isBypassed())
@@ -290,6 +298,9 @@ void EffectProcessorChain::renderMasterEffects(AudioSampleBuffer &b)
 
 		if(!mfx->isSoftBypassed())
 			mfx->renderWholeBuffer(b);
+#if HISE_FL_DIAG
+		mfx->flDiagAfterRender(b);
+#endif
 	};
 
 	const auto prev = resetCounter;

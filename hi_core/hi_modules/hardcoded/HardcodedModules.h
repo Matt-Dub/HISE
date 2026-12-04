@@ -97,6 +97,10 @@ public:
 	void applyEffect(AudioSampleBuffer &b, int startSample, int numSamples) final override;
 
 	void renderWholeBuffer(AudioSampleBuffer &buffer) override;
+#if HISE_FL_DIAG
+	// bit 0: node loaded, bit 1: channel count matches, bits 8+: number of rendered channels
+	int flDiagGetExtraState() const override { return (opaqueNode != nullptr ? 1 : 0) | (channelCountMatches ? 2 : 0) | (numChannelsToRender << 8); }
+#endif
 
     void renderInactiveMods(AudioSampleBuffer& b, int startSample, int numSamples) override
     {

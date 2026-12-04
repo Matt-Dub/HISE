@@ -655,6 +655,9 @@ String PluginParameterAudioProcessor::getDefaultOutputBusName(int outputBusIndex
 
 bool PluginParameterAudioProcessor::setOutputBusName(int outputBusIndex, const String& newName)
 {
+#if HISE_FL_DIAG
+	fldiag::logWithSuffix(static_cast<AudioProcessor*>(this), "setOutputBusName name=", newName.toRawUTF8(), { (int64)outputBusIndex });
+#endif
 	if (auto* bus = getBus(false, outputBusIndex))
 	{
 		bus->setName(newName.isNotEmpty() ? newName : getDefaultOutputBusName(outputBusIndex));
