@@ -122,6 +122,11 @@ Les modifs JUCE ne sont compilees que dans l'export (pas dans HISE.app) : un re-
 | `HISE_FAUST_DSP_FACTORY_HAS_JSON` (`hi_faust_types/faust_wrap/dsp/dsp.h`) | nouveau, defaut selon la version de libfaust (1 si >= 2.84.0) | absent (pas de `getJSON()`) | `3935f135d`, `8fe8a8e14` |
 | `HISE_SKIP_IDLE_SYNTH_BLOCKS` | nouveau, defaut 0 | absent | `28cb88416` |
 | `.jucer` standalone / plugin | preprocesseurs projet, sorties multiples, AAX SDK 2.8, Faust Windows/macOS, sans `/arch:AVX`, `CompileWithDebugSymbols` corrige | - | `0e6baafcc`, `9aa58c215`, `d0e7314d2`, `b9ef1c636`, `c85f64c5a`, `4350907ba` |
+| `.jucer` standalone, exporter VS2026 | `HISE_USE_SVF_FOR_CURVE_EQ=1`, `HISE_MAX_DELAY_TIME_SAMPLES=1048576`, `HISE_USE_OPENGL_FOR_PLUGIN=0` | SVF 0, delai max 131072, OpenGL non force | `5fe339c82` |
+
+Diagnostic temporaire (hors `custom-develop`) : branche `diag/fl-diag` (HISE `0ee9f0bc8`, JUCE `fl-diag`
+`e71cba4`). Sondes `HISE_FL_DIAG` pour la sortie 1 muette sous FL Studio tant que l'editeur n'est pas
+ouvert. Compile a vide sans `HISE_FL_DIAG=1`.
 
 **Attention a l'enum des tempos** : une dll scriptnode ou un plugin compile contre un autre ordre
 (upstream ou ancien fork) joue la mauvaise valeur pour toutes les entrees D/T, alors que les valeurs
