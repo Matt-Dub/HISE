@@ -330,6 +330,19 @@ juce::String Types::Helpers::getPreciseValueString(const VariableStorage& v)
 	
 }
 
+/** Removes the trailing zeros of the fractional part. A value like 49.9999989 is printed
+	as "50" without a decimal point, so trimming it directly would change it to "5". */
+static juce::String trimTrailingZeros(const juce::String& value)
+{
+	if (value.containsAnyOf("eEnN"))
+		return value;
+
+	if (!value.containsChar('.'))
+		return value + ".";
+
+	return value.trimCharactersAtEnd("0");
+}
+
 juce::String Types::Helpers::getCppValueString(const var& v, ID type)
 {
 	if (isFloatingPoint(type))
@@ -347,7 +360,7 @@ juce::String Types::Helpers::getCppValueString(const var& v, ID type)
 			value << dValue;
 		}
 
-		value = value.trimCharactersAtEnd("0");
+		value = trimTrailingZeros(value);
 
 		if (type == Float)
 			value << "f";
@@ -377,7 +390,7 @@ juce::String Types::Helpers::getCppValueString(const VariableStorage& v)
 			value << d;
 		}
 		
-		value = value.trimCharactersAtEnd("0");
+		value = trimTrailingZeros(value);
 
 		if (type == Float)
 			value << "f";
