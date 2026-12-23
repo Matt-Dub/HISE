@@ -12,9 +12,7 @@ HISE (Hart Instruments Sampling Engine) est un framework audio C++17 multiplatef
 
 HISE utilise **Projucer** (l'outil de projet de JUCE) pour generer les projets IDE a partir des fichiers `.jucer`. Il n'y a pas de build CMake au niveau du projet.
 
-**IMPORTANT : ne jamais tenter de builder HISE soi-meme sous macOS ou Windows. C'est toujours le mainteneur (Christoph) qui build.**
-
-**Exception - Linux :** sous Linux, builder HISE est autorise. Utiliser le makefile genere par Projucer :
+**Builder HISE :** seulement si Matt le demande, ou s'il confirme quand l'agent le propose. Vaut pour macOS, Windows et Linux. Sous macOS et Windows, utiliser les projets IDE generes par Projucer (Xcode / Visual Studio). Sous Linux, utiliser le makefile genere par Projucer :
 `cd projects/standalone/Builds/LinuxMakefile && make CONFIG=<Debug|Release|DebugWithFaust|ReleaseWithFaust> -j16`
 
 **Git :** ce checkout est un fork personnel de HISE (`origin` = `Matt-Dub/HISE`), pas le depot de Christoph. Les operations Git sur le fork sont autorisees : commit, merge, pull et push sur la branche de dev personnelle `custom-develop` et sur toute branche d'`origin`. Ce qui reste interdit, c'est tout ce qui vise `upstream` (`christophhart/HISE`) -- ne jamais y pousser, et ne jamais reecrire un historique publie. Christoph gere tous les commits sur le depot upstream.
@@ -28,7 +26,7 @@ HISE utilise **Projucer** (l'outil de projet de JUCE) pour generer les projets I
 | CI | Builds CI + tests unitaires | `HI_RUN_UNIT_TESTS=1`, `HISE_CI=1` |
 | Minimal Build | Debug sans les modules optionnels | Sans Faust/Loris/rLottie/RTNeural |
 
-Les builds sont faits a la main par le mainteneur avec les projets IDE generes par Projucer (Visual Studio / Xcode). Les tests unitaires sont lances par le mainteneur dans le debugger apres chaque iteration de fonctionnalite. Ne jamais tenter de builder ou de lancer les tests soi-meme, sauf le build sous Linux (voir plus haut).
+Les tests unitaires sont lances par le mainteneur dans le debugger apres chaque iteration de fonctionnalite. Ne jamais lancer les tests soi-meme. Pour les builds, voir plus haut.
 
 ## Cibles de build (Backend vs Frontend vs DLL)
 
